@@ -1,0 +1,1211 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Теневой Ринг 3D — файтинг</title>
+  <style>
+    :root {
+      --bg: #070a14;
+      --panel: rgba(12, 17, 34, 0.86);
+      --border: rgba(96, 125, 198, 0.45);
+      --text: #eef2ff;
+      --muted: #98a8cf;
+      --p1: #38bdf8;
+      --p2: #fb7185;
+      --gold: #f5b942;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      user-select: none;
+      touch-action: none;
+    }
+
+    canvas#arena3d {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    .hud {
+      position: fixed;
+      top: 10px;
+      left: 12px;
+      right: 12px;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 10px;
+      align-items: start;
+      pointer-events: none;
+    }
+
+    .fighter-hud {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      backdrop-filter: blur(6px);
+    }
+
+    .name-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.82rem;
+      font-weight: 700;
+      margin-bottom: 5px;
+    }
+
+    .rounds {
+      display: inline-flex;
+      gap: 4px;
+    }
+
+    .pip {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: 1px solid var(--gold);
+      background: transparent;
+    }
+
+    .pip.won {
+      background: var(--gold);
+    }
+
+    .bar {
+      width: 100%;
+      height: 13px;
+      background: #060912;
+      border-radius: 6px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .hp-fill {
+      height: 100%;
+      width: 100%;
+      transition: width 0.08s linear;
+    }
+
+    .hp-p1 {
+      background: linear-gradient(90deg, #0284c7, #38bdf8);
+    }
+
+    .hp-p2 {
+      background: linear-gradient(90deg, #fb7185, #e11d48);
+      margin-left: auto;
+    }
+
+    .sp-bar {
+      margin-top: 5px;
+      height: 6px;
+      background: #060912;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .sp-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #f59e0b, #fde047);
+    }
+
+    .center-hud {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 12px;
+      text-align: center;
+      min-width: 86px;
+      backdrop-filter: blur(6px);
+    }
+
+    .timer {
+      font-size: 1.45rem;
+      font-weight: 800;
+      line-height: 1.1;
+      color: var(--gold);
+    }
+
+    .round-tag {
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .cam-chip {
+      position: fixed;
+      top: 76px;
+      right: 12px;
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      z-index: 9;
+    }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(5, 8, 18, 0.72);
+      backdrop-filter: blur(5px);
+      z-index: 20;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 460px;
+      background: #0f162c;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      text-align: center;
+    }
+
+    .modal h1 {
+      margin: 0 0 6px;
+      font-size: 1.55rem;
+    }
+
+    .modal p {
+      margin: 0 0 14px;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .mode-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    button {
+      background: #182342;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px 14px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button.active {
+      border-color: var(--p1);
+      background: rgba(56, 189, 248, 0.22);
+    }
+
+    button.primary {
+      width: 100%;
+      background: var(--gold);
+      color: #111827;
+      border-color: var(--gold);
+      font-weight: 800;
+      font-size: 1rem;
+    }
+
+    .keys-help {
+      margin-top: 12px;
+      text-align: left;
+      font-size: 0.78rem;
+      color: var(--muted);
+      background: rgba(7, 10, 20, 0.68);
+      border-radius: 8px;
+      padding: 9px 11px;
+      line-height: 1.5;
+    }
+
+    .banner {
+      position: fixed;
+      top: 32%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: clamp(1.6rem, 5vw, 3rem);
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      color: var(--gold);
+      text-shadow: 0 4px 24px rgba(0, 0, 0, 0.9);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.16s ease;
+      z-index: 12;
+      text-align: center;
+    }
+
+    .banner.show {
+      opacity: 1;
+    }
+
+    .touch-controls {
+      position: fixed;
+      left: 10px;
+      right: 10px;
+      bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 10px;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .pad-group {
+      display: flex;
+      gap: 6px;
+      pointer-events: auto;
+      flex-wrap: wrap;
+      max-width: 49vw;
+    }
+
+    .pad-btn {
+      min-width: 46px;
+      height: 44px;
+      padding: 0 9px;
+      border-radius: 11px;
+      background: rgba(15, 23, 42, 0.74);
+      border: 1px solid rgba(148, 163, 184, 0.42);
+      color: var(--text);
+      font-size: 0.8rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .pad-btn:active, .pad-btn.pressed {
+      background: rgba(245, 185, 66, 0.36);
+      border-color: var(--gold);
+    }
+
+    .pad-btn.spec {
+      border-color: rgba(245, 185, 66, 0.72);
+      color: #fde68a;
+    }
+
+    @media (min-width: 960px) {
+      .touch-controls {
+        opacity: 0.74;
+      }
+      .touch-controls:hover {
+        opacity: 1;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="arena3d"></canvas>
+
+  <div class="hud">
+    <div class="fighter-hud">
+      <div class="name-row">
+        <span>Кай 3D (Игрок 1)</span>
+        <span class="rounds" id="p1Pips">
+          <i class="pip"></i>
+          <i class="pip"></i>
+        </span>
+      </div>
+      <div class="bar"><div id="p1Hp" class="hp-fill hp-p1"></div></div>
+      <div class="sp-bar"><div id="p1Sp" class="sp-fill"></div></div>
+    </div>
+
+    <div class="center-hud">
+      <div id="timer" class="timer">60</div>
+      <div id="roundTag" class="round-tag">РАУНД 1</div>
+    </div>
+
+    <div class="fighter-hud">
+      <div class="name-row">
+        <span class="rounds" id="p2Pips">
+          <i class="pip"></i>
+          <i class="pip"></i>
+        </span>
+        <span id="p2Name">Рэй 3D (Бот)</span>
+      </div>
+      <div class="bar"><div id="p2Hp" class="hp-fill hp-p2"></div></div>
+      <div class="sp-bar"><div id="p2Sp" class="sp-fill" style="margin-left:auto;"></div></div>
+    </div>
+  </div>
+
+  <button id="btnCam" class="cam-chip" type="button">Камера: Динамическая 3D</button>
+  <div id="banner" class="banner"></div>
+
+  <div class="touch-controls" aria-label="Сенсорное управление">
+    <div class="pad-group">
+      <button type="button" class="pad-btn" data-act="left">◀</button>
+      <button type="button" class="pad-btn" data-act="in">глубь ▲</button>
+      <button type="button" class="pad-btn" data-act="out">ближе ▼</button>
+      <button type="button" class="pad-btn" data-act="right">▶</button>
+      <button type="button" class="pad-btn" data-act="jump">Прыжок</button>
+      <button type="button" class="pad-btn" data-act="block">Блок</button>
+    </div>
+    <div class="pad-group" style="justify-content:flex-end;">
+      <button type="button" class="pad-btn" data-act="light">Удар</button>
+      <button type="button" class="pad-btn" data-act="heavy">Нога</button>
+      <button type="button" class="pad-btn spec" data-act="special">Спец</button>
+    </div>
+  </div>
+
+  <div id="menuOverlay" class="overlay">
+    <div class="modal">
+      <h1 id="modalTitle">Теневой Ринг 3D</h1>
+      <p id="modalSub">Объёмная арена со свободным шагом по глубине (ось Z), динамической камерой и матчем до 2 побед.</p>
+      <div class="mode-row">
+        <button type="button" id="btnModeAi" class="active" style="flex:1;">Против бота</button>
+        <button type="button" id="btnModePvp" style="flex:1;">2 игрока на экране</button>
+      </div>
+      <button type="button" id="btnStart" class="primary">Начать 3D-бой</button>
+      <div class="keys-help">
+        <strong>Игрок 1:</strong> A / D — влево/вправо, W / S — шаг в глубину (сайдстеп), Space — прыжок, E — блок, F — удар рукой, G — удар ногой, H — спецсфера (при 100% энергии).<br />
+        <strong>Игрок 2 (вдвоём):</strong> ← / → — влево/вправо, ↑ / ↓ — шаг в глубину, Shift — прыжок, / — блок, J — удар, K — нога, L — спецсфера.
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("arena3d");
+    const ctx = canvas.getContext("2d");
+
+    const ARENA_X = 330;
+    const ARENA_Z = 155;
+    const GRAVITY = 960;
+    const MAX_HP = 100;
+    const MAX_SP = 100;
+    const ROUND_TIME = 60;
+
+    const ATTACKS = {
+      light: { startup: 0.08, active: 0.11, recovery: 0.15, range: 78, zRange: 46, dmg: 8, chip: 2, knock: 175, spGain: 14, hitstun: 0.2 },
+      heavy: { startup: 0.16, active: 0.13, recovery: 0.24, range: 96, zRange: 52, dmg: 15, chip: 4, knock: 265, spGain: 22, hitstun: 0.31 },
+      special: { startup: 0.14, active: 0.14, recovery: 0.22, range: 0, zRange: 44, dmg: 20, chip: 6, knock: 320, spGain: 0, hitstun: 0.36 }
+    };
+
+    const CAM_MODES = [
+      { id: "dynamic", label: "Динамическая 3D" },
+      { id: "orbit", label: "Облет арены" },
+      { id: "low", label: "Нижний ракурс" }
+    ];
+
+    const state = {
+      mode: "ai",
+      camIdx: 0,
+      phase: "menu",
+      round: 1,
+      timer: ROUND_TIME,
+      phaseTimer: 0,
+      shake: 0,
+      hitstop: 0,
+      clock: 0,
+      camX: 0,
+      camY: 168,
+      camZ: -455,
+      camYaw: 0,
+      bannerTimer: 0,
+      keys: new Set(),
+      touch: new Set(),
+      projectiles: [],
+      particles: []
+    };
+
+    const el = {
+      p1Hp: document.getElementById("p1Hp"),
+      p2Hp: document.getElementById("p2Hp"),
+      p1Sp: document.getElementById("p1Sp"),
+      p2Sp: document.getElementById("p2Sp"),
+      p1Pips: document.getElementById("p1Pips"),
+      p2Pips: document.getElementById("p2Pips"),
+      p2Name: document.getElementById("p2Name"),
+      timer: document.getElementById("timer"),
+      roundTag: document.getElementById("roundTag"),
+      btnCam: document.getElementById("btnCam"),
+      banner: document.getElementById("banner"),
+      menuOverlay: document.getElementById("menuOverlay"),
+      modalTitle: document.getElementById("modalTitle"),
+      modalSub: document.getElementById("modalSub"),
+      btnModeAi: document.getElementById("btnModeAi"),
+      btnModePvp: document.getElementById("btnModePvp"),
+      btnStart: document.getElementById("btnStart")
+    };
+
+    function makeFighter(id, x, z, baseRgb, glowRgb, trimRgb) {
+      return {
+        id,
+        x,
+        y: 0,
+        z,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        yaw: x < 0 ? 0 : Math.PI,
+        baseRgb,
+        glowRgb,
+        trimRgb,
+        hp: MAX_HP,
+        sp: 35,
+        wins: 0,
+        blocking: false,
+        atk: null,
+        atkTime: 0,
+        atkHit: false,
+        stun: 0,
+        flash: 0,
+        combo: 0,
+        comboTimer: 0,
+        aiCooldown: 0.25,
+        aiIntent: "idle"
+      };
+    }
+
+    const p1 = makeFighter("p1", -125, 0, [56, 189, 248], "#7dd3fc", "#e0f2fe");
+    const p2 = makeFighter("p2", 125, 0, [251, 113, 133], "#fda4af", "#ffe4e6");
+
+    function playTone(freq, endFreq, dur, type = "triangle", vol = 0.08) {
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        const ac = new AC();
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, ac.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), ac.currentTime + dur);
+        gain.gain.setValueAtTime(vol, ac.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + dur);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start();
+        osc.stop(ac.currentTime + dur + 0.01);
+      } catch (_) {}
+    }
+
+    function showBanner(text, dur = 1.1) {
+      state.bannerTimer = dur;
+      el.banner.textContent = text;
+      el.banner.classList.add("show");
+    }
+
+    function spawnSparks(x, y, z, color, count = 14) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const e = (Math.random() - 0.3) * 1.4;
+        const spd = 85 + Math.random() * 210;
+        state.particles.push({
+          x,
+          y,
+          z,
+          vx: Math.cos(a) * spd,
+          vy: 70 + Math.sin(e) * spd,
+          vz: Math.sin(a) * spd,
+          life: 0.24 + Math.random() * 0.2,
+          maxLife: 0.44,
+          r: 2.6 + Math.random() * 3.4,
+          color
+        });
+      }
+    }
+
+    function resetPositions() {
+      p1.x = -125; p1.y = 0; p1.z = 0; p1.vx = 0; p1.vy = 0; p1.vz = 0;
+      p1.hp = MAX_HP; p1.blocking = false; p1.atk = null; p1.atkTime = 0; p1.atkHit = false;
+      p1.stun = 0; p1.flash = 0; p1.combo = 0; p1.comboTimer = 0;
+
+      p2.x = 125; p2.y = 0; p2.z = 0; p2.vx = 0; p2.vy = 0; p2.vz = 0;
+      p2.hp = MAX_HP; p2.blocking = false; p2.atk = null; p2.atkTime = 0; p2.atkHit = false;
+      p2.stun = 0; p2.flash = 0; p2.combo = 0; p2.comboTimer = 0;
+
+      state.projectiles = [];
+      state.particles = [];
+      state.timer = ROUND_TIME;
+    }
+
+    function startMatch() {
+      p1.wins = 0;
+      p2.wins = 0;
+      p1.sp = 35;
+      p2.sp = 35;
+      state.round = 1;
+      el.p2Name.textContent = state.mode === "ai" ? "Рэй 3D (Бот)" : "Рэй 3D (Игрок 2)";
+      el.menuOverlay.classList.add("hidden");
+      beginRound();
+    }
+
+    function beginRound() {
+      resetPositions();
+      state.phase = "intro";
+      state.phaseTimer = 1.1;
+      showBanner(`РАУНД ${state.round} — БОЙ!`, 1.0);
+      playTone(320, 640, 0.2, "triangle", 0.08);
+      syncHud();
+    }
+
+    function startAttack(f, type) {
+      if (state.phase !== "fight" || f.atk || f.stun > 0 || f.blocking) return;
+      if (type === "special") {
+        if (f.sp < MAX_SP) return;
+        f.sp = 0;
+      }
+      f.atk = type;
+      f.atkTime = 0;
+      f.atkHit = false;
+      f.vx *= 0.25;
+      f.vz *= 0.25;
+      playTone(type === "heavy" ? 185 : 285, 95, 0.09, "sawtooth", 0.045);
+    }
+
+    function applyHit(attacker, defender, spec, hx, hy, hz) {
+      const blocked = defender.blocking && defender.y <= 2;
+      const dmg = blocked ? spec.chip : spec.dmg;
+      defender.hp = Math.max(0, defender.hp - dmg);
+
+      const dx = defender.x - attacker.x;
+      const dz = defender.z - attacker.z;
+      const len = Math.hypot(dx, dz) || 1;
+      const push = blocked ? spec.knock * 0.45 : spec.knock;
+      defender.vx = (dx / len) * push;
+      defender.vz = (dz / len) * push;
+
+      if (!blocked) {
+        defender.stun = spec.hitstun;
+        defender.atk = null;
+        defender.flash = 0.14;
+        attacker.combo = attacker.comboTimer > 0 ? attacker.combo + 1 : 1;
+        attacker.comboTimer = 1.2;
+        state.hitstop = 0.045;
+        state.shake = Math.min(12, state.shake + (spec.dmg >= 15 ? 8.5 : 5));
+        spawnSparks(hx, hy, hz, attacker.glowRgb, spec.dmg >= 15 ? 20 : 12);
+        playTone(150, 56, 0.12, "square", 0.075);
+      } else {
+        spawnSparks(hx, hy, hz, "#fde68a", 8);
+        playTone(540, 350, 0.07, "triangle", 0.05);
+      }
+
+      if (spec.spGain > 0) attacker.sp = Math.min(MAX_SP, attacker.sp + spec.spGain);
+      defender.sp = Math.min(MAX_SP, defender.sp + Math.round(dmg * 0.6));
+    }
+
+    function readInputs() {
+      const k = state.keys;
+      const t = state.touch;
+      const p1In = {
+        left: k.has("KeyA") || t.has("left"),
+        right: k.has("KeyD") || t.has("right"),
+        inZ: k.has("KeyW") || t.has("in"),
+        outZ: k.has("KeyS") || t.has("out"),
+        jump: k.has("Space") || t.has("jump"),
+        block: k.has("KeyE") || t.has("block"),
+        light: k.has("KeyF") || t.has("light"),
+        heavy: k.has("KeyG") || t.has("heavy"),
+        special: k.has("KeyH") || t.has("special")
+      };
+
+      if (state.mode === "pvp") {
+        return {
+          p1In,
+          p2In: {
+            left: k.has("ArrowLeft"),
+            right: k.has("ArrowRight"),
+            inZ: k.has("ArrowUp"),
+            outZ: k.has("ArrowDown"),
+            jump: k.has("ShiftRight") || k.has("ShiftLeft"),
+            block: k.has("Slash"),
+            light: k.has("KeyJ"),
+            heavy: k.has("KeyK"),
+            special: k.has("KeyL")
+          }
+        };
+      }
+
+      const dx = p1.x - p2.x;
+      const dz = p1.z - p2.z;
+      const dist = Math.hypot(dx, dz);
+      p2.aiCooldown -= 1 / 60;
+      const ai = { left: false, right: false, inZ: false, outZ: false, jump: false, block: false, light: false, heavy: false, special: false };
+
+      if (p1.atk && dist < 112 && Math.random() < 0.08) {
+        p2.aiIntent = "block";
+        p2.aiCooldown = 0.28;
+      } else if (p2.aiCooldown <= 0) {
+        if (p2.sp >= MAX_SP && dist > 115 && Math.random() < 0.45) {
+          p2.aiIntent = "special";
+          p2.aiCooldown = 0.45;
+        } else if (dist > 82 || Math.abs(dz) > 28) {
+          p2.aiIntent = "approach";
+          p2.aiCooldown = 0.2 + Math.random() * 0.22;
+        } else {
+          const r = Math.random();
+          p2.aiIntent = r < 0.48 ? "light" : r < 0.8 ? "heavy" : r < 0.92 ? "sidestep" : "block";
+          p2.aiCooldown = 0.24 + Math.random() * 0.24;
+        }
+      }
+
+      if (p2.aiIntent === "approach") {
+        if (dx < -16) ai.left = true;
+        else if (dx > 16) ai.right = true;
+        if (dz > 12) ai.inZ = true;
+        else if (dz < -12) ai.outZ = true;
+      } else if (p2.aiIntent === "sidestep") {
+        if (p2.z > 0) ai.outZ = true;
+        else ai.inZ = true;
+      } else if (p2.aiIntent === "block") {
+        ai.block = true;
+      } else if (p2.aiIntent === "light") {
+        ai.light = true;
+        p2.aiIntent = "idle";
+      } else if (p2.aiIntent === "heavy") {
+        ai.heavy = true;
+        p2.aiIntent = "idle";
+      } else if (p2.aiIntent === "special") {
+        ai.special = true;
+        p2.aiIntent = "idle";
+      }
+
+      return { p1In, p2In: ai };
+    }
+
+    function updateFighter(f, other, input, dt) {
+      f.yaw = Math.atan2(other.z - f.z, other.x - f.x);
+      if (f.flash > 0) f.flash = Math.max(0, f.flash - dt);
+      if (f.comboTimer > 0) {
+        f.comboTimer -= dt;
+        if (f.comboTimer <= 0) f.combo = 0;
+      }
+
+      if (f.stun > 0) {
+        f.stun = Math.max(0, f.stun - dt);
+        f.blocking = false;
+        f.vx *= Math.pow(0.08, dt);
+        f.vz *= Math.pow(0.08, dt);
+      } else if (f.atk) {
+        const spec = ATTACKS[f.atk];
+        f.atkTime += dt;
+        f.vx *= Math.pow(0.12, dt);
+        f.vz *= Math.pow(0.12, dt);
+
+        if (!f.atkHit && f.atkTime >= spec.startup && f.atkTime <= spec.startup + spec.active) {
+          const dirX = Math.cos(f.yaw);
+          const dirZ = Math.sin(f.yaw);
+          if (f.atk === "special") {
+            f.atkHit = true;
+            state.projectiles.push({
+              owner: f.id,
+              x: f.x + dirX * 36,
+              y: f.y + 66,
+              z: f.z + dirZ * 36,
+              vx: dirX * 420,
+              vz: dirZ * 420,
+              r: 15,
+              color: f.glowRgb,
+              spec
+            });
+            spawnSparks(f.x + dirX * 34, f.y + 66, f.z + dirZ * 34, f.glowRgb, 10);
+          } else {
+            const dist = Math.hypot(other.x - f.x, other.z - f.z);
+            const dy = Math.abs(other.y - f.y);
+            if (dist <= spec.range && dy < 68) {
+              f.atkHit = true;
+              applyHit(f, other, spec, (f.x + other.x) * 0.5, other.y + 66, (f.z + other.z) * 0.5);
+            }
+          }
+        }
+
+        if (f.atkTime >= spec.startup + spec.active + spec.recovery) {
+          f.atk = null;
+          f.atkTime = 0;
+        }
+      } else if (state.phase === "fight") {
+        f.blocking = Boolean(input.block) && f.y <= 1;
+        if (f.blocking) {
+          f.vx *= Math.pow(0.04, dt);
+          f.vz *= Math.pow(0.04, dt);
+        } else {
+          let mx = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+          let mz = (input.inZ ? 1 : 0) - (input.outZ ? 1 : 0);
+          const mLen = Math.hypot(mx, mz);
+          if (mLen > 0) {
+            mx /= mLen;
+            mz /= mLen;
+          }
+          f.vx = mx * 205;
+          f.vz = mz * 168;
+          if (input.jump && f.y <= 1) {
+            f.vy = 395;
+            playTone(210, 420, 0.1, "triangle", 0.04);
+          }
+          if (input.special && f.sp >= MAX_SP) startAttack(f, "special");
+          else if (input.heavy) startAttack(f, "heavy");
+          else if (input.light) startAttack(f, "light");
+        }
+      } else {
+        f.blocking = false;
+        f.vx *= Math.pow(0.05, dt);
+        f.vz *= Math.pow(0.05, dt);
+      }
+
+      f.vy -= GRAVITY * dt;
+      f.x += f.vx * dt;
+      f.y += f.vy * dt;
+      f.z += f.vz * dt;
+
+      if (f.y < 0) {
+        f.y = 0;
+        f.vy = 0;
+      }
+      f.x = Math.max(-ARENA_X + 26, Math.min(ARENA_X - 26, f.x));
+      f.z = Math.max(-ARENA_Z + 22, Math.min(ARENA_Z - 22, f.z));
+    }
+
+    function finishRound(winnerId, reason) {
+      state.phase = "roundEnd";
+      state.phaseTimer = 1.6;
+      if (winnerId === "p1") {
+        p1.wins += 1;
+        showBanner(`${reason} — КАЙ ПОБЕДИЛ`, 1.5);
+      } else if (winnerId === "p2") {
+        p2.wins += 1;
+        showBanner(`${reason} — РЭЙ ПОБЕДИЛ`, 1.5);
+      } else {
+        showBanner("НИЧЬЯ ПО ВРЕМЕНИ", 1.5);
+      }
+      playTone(440, 220, 0.35, "sawtooth", 0.08);
+      syncHud();
+    }
+
+    function updateCamera(dt) {
+      const midX = (p1.x + p2.x) * 0.5;
+      const midZ = (p1.z + p2.z) * 0.5;
+      const span = Math.hypot(p2.x - p1.x, p2.z - p1.z);
+      const mode = CAM_MODES[state.camIdx].id;
+
+      let tx = midX * 0.55;
+      let ty = 152 + Math.min(85, span * 0.16);
+      let tz = -390 - Math.min(165, span * 0.34) + midZ * 0.35;
+      let yaw = -midX * 0.00055;
+
+      if (mode === "orbit") {
+        const ang = state.clock * 0.32;
+        tx = Math.sin(ang) * 430;
+        tz = -Math.cos(ang) * 430;
+        ty = 185;
+        yaw = -ang;
+      } else if (mode === "low") {
+        tx = midX * 0.65;
+        ty = 86;
+        tz = -335 - Math.min(120, span * 0.25);
+        yaw = -midX * 0.0007;
+      }
+
+      const k = 1 - Math.exp(-dt * 6.5);
+      state.camX += (tx - state.camX) * k;
+      state.camY += (ty - state.camY) * k;
+      state.camZ += (tz - state.camZ) * k;
+      state.camYaw += (yaw - state.camYaw) * k;
+    }
+
+    function update(dt) {
+      state.clock += dt;
+      if (state.bannerTimer > 0) {
+        state.bannerTimer -= dt;
+        if (state.bannerTimer <= 0) el.banner.classList.remove("show");
+      }
+      if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 28);
+      if (state.hitstop > 0) {
+        state.hitstop = Math.max(0, state.hitstop - dt);
+        return;
+      }
+
+      const { p1In, p2In } = readInputs();
+      updateFighter(p1, p2, p1In, dt);
+      updateFighter(p2, p1, p2In, dt);
+
+      // Объёмное отталкивание бойцов по X и Z
+      const dx = p2.x - p1.x;
+      const dz = p2.z - p1.z;
+      const dist = Math.hypot(dx, dz) || 0.001;
+      const minD = 42;
+      if (dist < minD && Math.abs(p1.y - p2.y) < 76) {
+        const push = (minD - dist) * 0.5;
+        p1.x -= (dx / dist) * push;
+        p1.z -= (dz / dist) * push;
+        p2.x += (dx / dist) * push;
+        p2.z += (dz / dist) * push;
+      }
+
+      for (let i = state.projectiles.length - 1; i >= 0; i--) {
+        const pr = state.projectiles[i];
+        pr.x += pr.vx * dt;
+        pr.z += pr.vz * dt;
+        const defender = pr.owner === "p1" ? p2 : p1;
+        const attacker = pr.owner === "p1" ? p1 : p2;
+        const d = Math.hypot(pr.x - defender.x, pr.z - defender.z);
+        if (d < pr.r + 24 && pr.y > defender.y && pr.y < defender.y + 114) {
+          applyHit(attacker, defender, pr.spec, pr.x, pr.y, pr.z);
+          state.projectiles.splice(i, 1);
+          continue;
+        }
+        if (Math.abs(pr.x) > ARENA_X + 180 || Math.abs(pr.z) > ARENA_Z + 180) {
+          state.projectiles.splice(i, 1);
+        }
+      }
+
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const pt = state.particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.z += pt.vz * dt;
+        pt.vy -= 440 * dt;
+        pt.life -= dt;
+        if (pt.life <= 0) state.particles.splice(i, 1);
+      }
+
+      if (state.phase === "intro") {
+        state.phaseTimer -= dt;
+        if (state.phaseTimer <= 0) state.phase = "fight";
+      } else if (state.phase === "fight") {
+        state.timer = Math.max(0, state.timer - dt);
+        if (p1.hp <= 0 || p2.hp <= 0) {
+          finishRound(p1.hp > p2.hp ? "p1" : "p2", "НОКАУТ");
+        } else if (state.timer <= 0) {
+          if (p1.hp === p2.hp) finishRound("draw", "ВРЕМЯ");
+          else finishRound(p1.hp > p2.hp ? "p1" : "p2", "ВРЕМЯ");
+        }
+      } else if (state.phase === "roundEnd") {
+        state.phaseTimer -= dt;
+        if (state.phaseTimer <= 0) {
+          if (p1.wins >= 2 || p2.wins >= 2) {
+            state.phase = "matchEnd";
+            el.modalTitle.textContent = p1.wins >= 2 ? "Победа Кая 3D!" : "Победа Рэя 3D!";
+            el.modalSub.textContent = `Счёт по раундам: ${p1.wins} : ${p2.wins}`;
+            el.btnStart.textContent = "Реванш";
+            el.menuOverlay.classList.remove("hidden");
+          } else {
+            state.round += 1;
+            beginRound();
+          }
+        }
+      }
+
+      updateCamera(dt);
+      syncHud();
+    }
+
+    function syncHud() {
+      el.p1Hp.style.width = `${(p1.hp / MAX_HP) * 100}%`;
+      el.p2Hp.style.width = `${(p2.hp / MAX_HP) * 100}%`;
+      el.p1Sp.style.width = `${(p1.sp / MAX_SP) * 100}%`;
+      el.p2Sp.style.width = `${(p2.sp / MAX_SP) * 100}%`;
+      el.timer.textContent = String(Math.ceil(state.timer)).padStart(2, "0");
+      el.roundTag.textContent = `РАУНД ${state.round}`;
+      [...el.p1Pips.children].forEach((pip, idx) => pip.classList.toggle("won", idx < p1.wins));
+      [...el.p2Pips.children].forEach((pip, idx) => pip.classList.toggle("won", idx < p2.wins));
+    }
+
+    function project(x, y, z, vw, vh) {
+      const dx = x - state.camX;
+      const dy = y - state.camY;
+      const dz = z - state.camZ;
+      const cy = Math.cos(state.camYaw);
+      const sy = Math.sin(state.camYaw);
+      const rx = dx * cy - dz * sy;
+      const rz = dx * sy + dz * cy;
+      // Лёгкий наклон камеры вниз к центру ринга
+      const pitch = 0.24;
+      const cp = Math.cos(pitch);
+      const sp = Math.sin(pitch);
+      const ry = dy * cp + rz * sp;
+      const fz = -dy * sp + rz * cp;
+      if (fz < 28) return null;
+      const fov = Math.min(vw, vh * 1.38) * 0.96;
+      const s = fov / fz;
+      return {
+        x: vw * 0.5 + rx * s + (Math.random() - 0.5) * state.shake,
+        y: vh * 0.54 - ry * s + (Math.random() - 0.5) * state.shake,
+        s,
+        z: fz
+      };
+    }
+
+    function drawPoly(pts, fill, stroke = null, lw = 1) {
+      if (pts.some((p) => !p)) return;
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.closePath();
+      if (fill) {
+        ctx.fillStyle = fill;
+        ctx.fill();
+      }
+      if (stroke) {
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = lw;
+        ctx.stroke();
+      }
+    }
+
+    function drawSegment3D(a, b, thickness, color, vw, vh) {
+      const pa = project(a[0], a[1], a[2], vw, vh);
+      const pb = project(b[0], b[1], b[2], vw, vh);
+      if (!pa || !pb) return;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = Math.max(2, thickness * (pa.s + pb.s) * 0.5);
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(pa.x, pa.y);
+      ctx.lineTo(pb.x, pb.y);
+      ctx.stroke();
+    }
+
+    function drawSphere3D(pos, radius, rgb, highlight, vw, vh) {
+      const p = project(pos[0], pos[1], pos[2], vw, vh);
+      if (!p) return;
+      const r = Math.max(2.5, radius * p.s);
+      const g = ctx.createRadialGradient(p.x - r * 0.34, p.y - r * 0.34, r * 0.12, p.x, p.y, r);
+      g.addColorStop(0, highlight);
+      g.addColorStop(0.55, `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`);
+      g.addColorStop(1, `rgb(${Math.floor(rgb[0] * 0.25)}, ${Math.floor(rgb[1] * 0.25)}, ${Math.floor(rgb[2] * 0.3)})`);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawFighter3D(f, vw, vh) {
+      // Объёмная тень на полу ринга
+      const shPts = [];
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * Math.PI * 2;
+        const rad = Math.max(12, 26 - f.y * 0.06);
+        shPts.push(project(f.x + Math.cos(a) * rad, 1, f.z + Math.sin(a) * rad * 0.72, vw, vh));
+      }
+      drawPoly(shPts, "rgba(0, 0, 0, 0.44)");
+
+      const fx = Math.cos(f.yaw);
+      const fz = Math.sin(f.yaw);
+      const rx = -fz;
+      const rz = fx;
+
+      const crouch = f.blocking ? 10 : 0;
+      const baseRgb = f.flash > 0 ? [255, 255, 255] : f.baseRgb;
+      const limbCol = f.flash > 0 ? "#ffffff" : `rgb(${baseRgb[0]}, ${baseRgb[1]}, ${baseRgb[2]})`;
+      const darkCol = f.flash > 0 ? "#e2e8f0" : `rgb(${Math.floor(baseRgb[0] * 0.62)}, ${Math.floor(baseRgb[1] * 0.62)}, ${Math.floor(baseRgb[2] * 0.7)})`;
+
+      const hipY = f.y + 48 - crouch;
+      const shoulderY = f.y + 88 - crouch * 0.7;
+      const headY = f.y + 107 - crouch * 0.65;
+
+      const spd = Math.hypot(f.vx, f.vz);
+      const swing = spd > 18 && f.y <= 1 ? Math.sin(state.clock * 13) * 14 : 0;
+
+      const kicking = f.atk === "heavy" && f.atkTime >= ATTACKS.heavy.startup && f.atkTime <= ATTACKS.heavy.startup + ATTACKS.heavy.active;
+      const punching = f.atk === "light" && f.atkTime >= ATTACKS.light.startup && f.atkTime <= ATTACKS.light.startup + ATTACKS.light.active;
+
+      const hipL = [f.x - rx * 10, hipY, f.z - rz * 10];
+      const hipR = [f.x + rx * 10, hipY, f.z + rz * 10];
+      const footL = [f.x - rx * 12 - fx * swing, f.y + 4, f.z - rz * 12 - fz * swing];
+      const footR = kicking
+        ? [f.x + fx * 62 + rx * 6, f.y + 58, f.z + fz * 62 + rz * 6]
+        : [f.x + rx * 12 + fx * swing, f.y + 4, f.z + rz * 12 + fz * swing];
+
+      const shL = [f.x - rx * 15, shoulderY, f.z - rz * 15];
+      const shR = [f.x + rx * 15, shoulderY, f.z + rz * 15];
+      const handL = f.blocking
+        ? [f.x + fx * 18 - rx * 9, shoulderY + 6, f.z + fz * 18 - rz * 9]
+        : [f.x + fx * 16 - rx * 17, shoulderY - 14, f.z + fz * 16 - rz * 17];
+      const handR = f.blocking
+        ? [f.x + fx * 20 + rx * 9, shoulderY + 6, f.z + fz * 20 + rz * 9]
+        : punching
+          ? [f.x + fx * 60 + rx * 8, shoulderY + 2, f.z + fz * 60 + rz * 8]
+          : f.atk === "special"
+            ? [f.x + fx * 42, shoulderY - 8, f.z + fz * 42]
+            : [f.x + fx * 20 + rx * 17, shoulderY - 10, f.z + fz * 20 + rz * 17];
+
+      drawSegment3D(hipL, footL, 12, darkCol, vw, vh);
+      drawSegment3D(hipR, footR, 12, limbCol, vw, vh);
+      drawSegment3D([f.x, hipY, f.z], [f.x, shoulderY, f.z], 28, limbCol, vw, vh);
+      drawSphere3D([f.x, hipY + 2, f.z], 14, f.sp >= MAX_SP ? [250, 204, 21] : [20, 28, 48], "#fde68a", vw, vh);
+      drawSegment3D(shL, handL, 10, darkCol, vw, vh);
+      drawSegment3D(shR, handR, 10, f.trimRgb, vw, vh);
+      drawSphere3D([f.x, headY, f.z], 14.5, baseRgb, f.trimRgb, vw, vh);
+
+      if (f.blocking) {
+        drawSphere3D([f.x + fx * 22, shoulderY - 4, f.z + fz * 22], 18, [245, 185, 66], "rgba(254, 243, 199, 0.72)", vw, vh);
+      }
+
+      if (f.combo >= 2) {
+        const tp = project(f.x, headY + 28, f.z, vw, vh);
+        if (tp) {
+          ctx.fillStyle = "#fde047";
+          ctx.font = "800 16px system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(`${f.combo}× КОМБО`, tp.x, tp.y);
+        }
+      }
+    }
+
+    function renderArena(vw, vh) {
+      const sky = ctx.createLinearGradient(0, 0, 0, vh);
+      sky.addColorStop(0, "#050916");
+      sky.addColorStop(0.55, "#111a38");
+      sky.addColorStop(1, "#1e1636");
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, vw, vh);
+
+      // Плита 3D-арены
+      const floorPts = [
+        project(-ARENA_X, 0, -ARENA_Z, vw, vh),
+        project(ARENA_X, 0, -ARENA_Z, vw, vh),
+        project(ARENA_X, 0, ARENA_Z, vw, vh),
+        project(-ARENA_X, 0, ARENA_Z, vw, vh)
+      ];
+      drawPoly(floorPts, "#182342", "rgba(245, 185, 66, 0.62)", 2.5);
+
+      // Перспективная сетка настила
+      ctx.strokeStyle = "rgba(96, 125, 198, 0.25)";
+      ctx.lineWidth = 1;
+      for (let gx = -ARENA_X; gx <= ARENA_X; gx += 66) {
+        const a = project(gx, 0, -ARENA_Z, vw, vh);
+        const b = project(gx, 0, ARENA_Z, vw, vh);
+        if (a && b) {
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
+        }
+      }
+      for (let gz = -ARENA_Z; gz <= ARENA_Z; gz += 51.6) {
+        const a = project(-ARENA_X, 0, gz, vw, vh);
+        const b = project(ARENA_X, 0, gz, vw, vh);
+        if (a && b) {
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
+        }
+      }
+
+      // Угловые 3D-колонны с фонарями
+      for (const [cx, cz] of [
+        [-ARENA_X, -ARENA_Z],
+        [ARENA_X, -ARENA_Z],
+        [ARENA_X, ARENA_Z],
+        [-ARENA_X, ARENA_Z]
+      ]) {
+        drawSegment3D([cx, 0, cz], [cx, 130, cz], 13, "#26345c", vw, vh);
+        drawSphere3D([cx, 136, cz], 9, [245, 185, 66], "#fef08a", vw, vh);
+      }
+
+      // Сортировка по глубине (painter's algorithm)
+      const list = [
+        { z: project(p1.x, p1.y, p1.z, vw, vh)?.z ?? 0, draw: () => drawFighter3D(p1, vw, vh) },
+        { z: project(p2.x, p2.y, p2.z, vw, vh)?.z ?? 0, draw: () => drawFighter3D(p2, vw, vh) }
+      ];
+      for (const pr of state.projectiles) {
+        list.push({
+          z: project(pr.x, pr.y, pr.z, vw, vh)?.z ?? 0,
+          draw: () => drawSphere3D([pr.x, pr.y, pr.z], pr.r, [245, 185, 66], "#ffffff", vw, vh)
+        });
+      }
+      list.sort((a, b) => b.z - a.z);
+      for (const item of list) item.draw();
+
+      for (const pt of state.particles) {
+        const p = project(pt.x, pt.y, pt.z, vw, vh);
+        if (!p) continue;
+        ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, Math.max(1.5, pt.r * p.s), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    let lastTs = performance.now();
+    function loop(ts) {
+      const dt = Math.min(0.035, (ts - lastTs) / 1000);
+      lastTs = ts;
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      if (canvas.width !== Math.floor(vw * dpr) || canvas.height !== Math.floor(vh * dpr)) {
+        canvas.width = Math.floor(vw * dpr);
+        canvas.height = Math.floor(vh * dpr);
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      update(dt);
+      renderArena(vw, vh);
+      requestAnimationFrame(loop);
+    }
+
+    window.addEventListener("keydown", (e) => {
+      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
+        e.preventDefault();
+      }
+      state.keys.add(e.code);
+    });
+    window.addEventListener("keyup", (e) => state.keys.delete(e.code));
+
+    document.querySelectorAll("[data-act]").forEach((btn) => {
+      const act = btn.getAttribute("data-act");
+      const down = (e) => {
+        e.preventDefault();
+        state.touch.add(act);
+        btn.classList.add("pressed");
+      };
+      const up = (e) => {
+        e.preventDefault();
+        state.touch.delete(act);
+        btn.classList.remove("pressed");
+      };
+      btn.addEventListener("pointerdown", down);
+      btn.addEventListener("pointerup", up);
+      btn.addEventListener("pointercancel", up);
+      btn.addEventListener("pointerleave", up);
+    });
+
+    el.btnCam.addEventListener("click", () => {
+      state.camIdx = (state.camIdx + 1) % CAM_MODES.length;
+      el.btnCam.textContent = `Камера: ${CAM_MODES[state.camIdx].label}`;
+    });
+    el.btnModeAi.addEventListener("click", () => {
+      state.mode = "ai";
+      el.btnModeAi.classList.add("active");
+      el.btnModePvp.classList.remove("active");
+    });
+    el.btnModePvp.addEventListener("click", () => {
+      state.mode = "pvp";
+      el.btnModePvp.classList.add("active");
+      el.btnModeAi.classList.remove("active");
+    });
+    el.btnStart.addEventListener("click", startMatch);
+
+    syncHud();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
